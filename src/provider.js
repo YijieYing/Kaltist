@@ -1,19 +1,26 @@
 import { LlmAdapter, LlmError, attributionHeaders } from '@deepseek-ai/dsh-llm';
 
 export const providers = {
-  deepseek: { base: 'https://api.deepseek.com/v1', key: 'DEEPSEEK_API_KEY', model: process.env.DEEPSEEK_MODEL || 'deepseek-chat' },
+  deepseek: { base: 'https://api.deepseek.com/anthropic', key: 'DEEPSEEK_API_KEY', model: process.env.DEEPSEEK_MODEL || 'deepseek-flash' },
   newapi: { base: 'https://newapi.hangjuan.cn/v1', key: 'SWN_key', model: process.env.NEWAPI_MODEL || 'gpt-6-luna' },
 };
 
 export class Provider {
-  constructor(config = providers) { this.config = config; this.select('deepseek'); }
+  constructor(config = providers) { this.config = config; this.auth = 'api-key'; this.select('deepseek'); }
+  authenticate(mode) {
+    if (!['api-key', 'account'].includes(mode)) throw new Error('认证方式必须是 api-key 或 account');
+    this.auth = mode; this.changed?.(this.snapshot());
+    return this.status();
+  }
+  status() { return { ...this.current, auth: this.current.provider === 'newapi' ? 'api-key' : this.auth }; }
   select(name, model) {
     if (!Object.hasOwn(this.config, name)) throw new Error('未知 provider');
     if (model !== undefined && !/^[\w./:-]{1,160}$/.test(model)) throw new Error('无效 model');
     this.current = { provider: name, model: model || this.config[name].model };
-    return { ...this.current };
+    this.changed?.(this.snapshot());
+    return this.status();
   }
-  snapshot() { return { ...this.current }; }
+  snapshot() { return { ...this.current, provider: this.current.provider === 'deepseek' ? (this.auth === 'account' ? 'deepseek-account' : 'deepseek-official') : this.current.provider }; }
 }
 
 const count = n => Number.isSafeInteger(n) && n >= 0;
@@ -48,6 +55,8 @@ export function messagesFor(messages, reasoning) {
   });
 }
 
+// Compat is only for NewAPI Chat Completions. Replace with an official OpenAI
+// adapter after it passes these wire tests; never route DeepSeek through it.
 // SSE framing is independent of network chunk boundaries, including UTF-8 splits.
 export async function* events(body) {
   const decoder = new TextDecoder();
@@ -70,6 +79,7 @@ export async function* events(body) {
 export class Compat extends LlmAdapter {
   constructor(config = providers, request = fetch, limit = 30) { super(); this.config = config; this.request = request; this.calls = 0; this.limit = limit; }
   async *stream(options) {
+    if (options.provider !== 'newapi') throw new LlmError('Compat 仅支持 newapi', 'PROVIDER');
     const route = this.config[options.provider];
     const key = process.env[route.key]?.trim();
     if (!key) throw new LlmError(`缺少环境变量 ${route.key}`, 'AUTH');

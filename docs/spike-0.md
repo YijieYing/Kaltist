@@ -1,5 +1,7 @@
 # 试验 0-B：最小可运行原型
 
+> 历史记录：下文版本、命令和未提交状态属于试验 0。当前运行方式和升级结论见 [试验 1](trial-1.md) 与 [README](../README.md)。
+
 结论：DSH 可以作为这个原型的真实 agent 底座。NewAPI 上已跑通工具回合、流中插话和统计。DeepSeek 直连尚未验收：当前进程和 launchd 查询都没有返回 key。不能把 NewAPI 的成功替代成 DeepSeek 成功。
 
 ## 需求与范围

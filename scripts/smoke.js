@@ -4,7 +4,7 @@ import { createRuntime } from '../src/runtime.js';
 import { Compat, providers } from '../src/provider.js';
 
 // Credentials stay in process memory. Only environment variable names are reported.
-for (const name of ['DEEPSEEK_API_KEY', 'SWN_key']) {
+for (const name of ['SWN_key']) {
   if (!process.env[name] && process.platform === 'darwin') {
     try { const value = execFileSync('/bin/launchctl', ['getenv', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); if (value) process.env[name] = value; } catch { /* missing remains explicit */ }
   }
@@ -13,7 +13,7 @@ const adapter = new Compat(undefined, fetch, 12);
 let injected = false, phase, runtime, text = '';
 const records = [], tools = [], failures = [], checks = [];
 let missing = false;
-runtime = await createRuntime({ root: fileURLToPath(new URL('../', import.meta.url)), adapter, maxTokens: 512, onError: message => failures.push({ phase, message }),
+runtime = await createRuntime({ root: fileURLToPath(new URL('../', import.meta.url)), compat: adapter, maxCalls: 12, maxTokens: 512, onError: message => failures.push({ phase, message }),
   onFrame(frame) {
     if (frame.type !== 'chunk') return;
     const c = frame.chunk;
@@ -26,8 +26,8 @@ runtime = await createRuntime({ root: fileURLToPath(new URL('../', import.meta.u
   }, onTool: t => tools.push({ phase, name: t.name, isError: Boolean(t.isError) }),
 });
 try {
-  for (const provider of (process.argv[2] ? [process.argv[2]] : ['deepseek', 'newapi'])) {
-    if (!providers[provider]) throw new Error('Unknown provider');
+  for (const provider of (process.argv[2] ? [process.argv[2]] : ['newapi'])) {
+    if (provider !== 'newapi') throw new Error('本冒烟只允许 newapi；DeepSeek 请按 docs/trial-1.md 人工验收');
     if (!process.env[providers[provider].key]) { missing = true; console.log(JSON.stringify({ provider, skipped: `missing ${providers[provider].key}` })); continue; }
     runtime.provider.select(provider, process.argv[3]);
     phase = `${provider}:tools`;

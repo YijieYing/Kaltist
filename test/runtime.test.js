@@ -17,7 +17,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => resolve =
 
 test('provider validates switching atomically and snapshots isolate in-flight route', () => {
   const p = new Provider(), old = p.snapshot(); p.select('newapi', 'other-model');
-  assert.equal(old.provider, 'deepseek'); assert.equal(p.snapshot().model, 'other-model');
+  assert.equal(old.provider, 'deepseek-official'); assert.equal(p.snapshot().model, 'other-model');
   assert.throws(() => p.select('__proto__')); assert.equal(p.snapshot().provider, 'newapi');
   assert.throws(() => p.select('deepseek', 'bad model')); assert.equal(p.snapshot().provider, 'newapi');
 });
@@ -51,7 +51,7 @@ test('DSH accepts steering during stream, FIFO, and switches next request withou
     r.submit('first'); await entered.promise;
     r.provider.select('newapi', 'fake-model'); r.submit('second'); r.submit('third');
     assert.equal(requests.length, 1); release.resolve(); await r.idle();
-    assert.equal(requests.length, 2); assert.equal(requests[0].provider, 'deepseek'); assert.equal(requests[1].provider, 'newapi');
+    assert.equal(requests.length, 2); assert.equal(requests[0].provider, 'deepseek-official'); assert.equal(requests[1].provider, 'newapi');
     const content = requests[1].messages.flatMap(m => m.content).filter(b => b.type === 'text').map(b => b.text);
     assert.deepEqual(content.filter(t => !t.startsWith('[model changed:')).slice(-4), ['first', 'partial', 'second', 'third']);
     r.submit('fourth'); await r.idle(); assert.equal(requests.length, 3);
@@ -96,18 +96,18 @@ test('reasoning stays separate and tool call identities survive wire mapping', (
   assert.equal(messagesFor(m, true)[1].tool_call_id, 'a');
 });
 test('HTTP errors redact response bodies and budget blocks further requests', async () => {
-  const previous = process.env.DEEPSEEK_API_KEY; process.env.DEEPSEEK_API_KEY = 'test-credential';
+  const previous = process.env.SWN_key; process.env.SWN_key = 'test-credential';
   try {
     let calls = 0;
     const adapter = new Compat(undefined, async () => { calls++; return new Response('sensitive body', { status: 401 }); }, 1);
-    const opts = { provider: 'deepseek', model: 'fake', messages: [] };
+    const opts = { provider: 'newapi', model: 'fake', messages: [] };
     await assert.rejects(async () => Array.fromAsync(adapter.stream(opts)), /HTTP 401/);
     await assert.rejects(async () => Array.fromAsync(adapter.stream(opts)), /上限/); assert.equal(calls, 1);
-  } finally { if (previous === undefined) delete process.env.DEEPSEEK_API_KEY; else process.env.DEEPSEEK_API_KEY = previous; }
+  } finally { if (previous === undefined) delete process.env.SWN_key; else process.env.SWN_key = previous; }
 });
 
 test('compat adapter streams reasoning, fragmented tools and actual usage through DSH', async () => {
-  const old = process.env.DEEPSEEK_API_KEY; process.env.DEEPSEEK_API_KEY = 'test-credential';
+  const old = process.env.SWN_key; process.env.SWN_key = 'test-credential';
   try {
     let request;
     const chunks = [
@@ -118,12 +118,12 @@ test('compat adapter streams reasoning, fragmented tools and actual usage throug
       { choices: [], usage: { prompt_tokens: 20, completion_tokens: 8, prompt_cache_hit_tokens: 10 } },
     ];
     const adapter = new Compat(undefined, async (_, init) => { request = JSON.parse(init.body); return new Response(chunks.map(c => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n'); });
-    const output = await Array.fromAsync(adapter.stream({ provider: 'deepseek', model: 'deepseek-reasoner', messages: [], tools: [], maxTokens: 99 }));
+    const output = await Array.fromAsync(adapter.stream({ provider: 'newapi', model: 'deepseek-reasoner', messages: [], tools: [], maxTokens: 99 }));
     assert.equal(request.max_tokens, 99); assert.equal(request.stream_options.include_usage, true);
     assert.equal(output.find(c => c.type === 'reasoning-delta').text, 'reason');
     assert.deepEqual(output.filter(c => c.type === 'block-end').at(-1).block, { type: 'tool-call', id: 'call-1', name: 'shell', arguments: '{"command":"pwd"}' });
     assert.equal(output.at(-2).usage.cacheReadTokens, 10); assert.equal(output.at(-1).reason.kind, 'tool-calls');
-  } finally { if (old === undefined) delete process.env.DEEPSEEK_API_KEY; else process.env.DEEPSEEK_API_KEY = old; }
+  } finally { if (old === undefined) delete process.env.SWN_key; else process.env.SWN_key = old; }
 });
 test('cancellation drains a live DSH stream without executing partial tool calls', async () => {
   const entered = deferred(); let executed = false;
