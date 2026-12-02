@@ -1,6 +1,6 @@
 # “Codex 的 dot”是什么
 
-**最可能指 OpenAI 的 dots：跨设备持续工作的个人 agent。判断置信度高，但用户意图仍未最终确认。** 它属于 ChatGPT 产品层，与本地 Codex CLI 不是同一开源模块。
+**指 OpenAI 的 dots：跨设备持续工作的个人 agent。用户 12-03 已确认。** 它属于 ChatGPT 产品层，与本地 Codex CLI 不是同一开源模块。
 
 ## 依据
 
